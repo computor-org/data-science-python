@@ -1,6 +1,6 @@
 # Rights and provenance ledger
 
-Source: `git@github.com:computor-org/examples.git` commit `2989873f9b9a2baaa1ebc5628808cbd5c037e239`.
+Source: commit `2989873f9b9a2baaa1ebc5628808cbd5c037e239` of the private source repository (2026-11-12T13:22:51+01:00).
 
 | Example | License | Authors | Maintainers |
 | --- | --- | --- | --- |

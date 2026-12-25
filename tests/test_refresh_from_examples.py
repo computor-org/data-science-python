@@ -87,7 +87,7 @@ def test_build_writes_mirror_ledger_and_provenance(tmp_path):
     (root / "README.md").write_text(
         "The source snapshot is\n`old` at\n[`old`](old)\n(old; “old”). Each example keeps\n"
         "snapshot declares MIT for all 70 Python examples.\n")
-    commit = refresh.SourceCommit("a" * 40, "2026-10-24T10:00:00+02:00", "Use du")
+    commit = refresh.SourceCommit("a" * 40, "2026-10-24T10:00:00+02:00")
     out = tmp_path / "out"
     refresh.build(source, commit, root, out)
 
@@ -95,11 +95,29 @@ def test_build_writes_mirror_ledger_and_provenance(tmp_path):
     published = sorted(p.relative_to(mirror).as_posix() for p in mirror.rglob("*") if p.is_file())
     assert published == sorted(PUBLIC + ["meta.yaml"])
     assert "secret" not in "".join((mirror / name).read_text() for name in published)
-    assert "a" * 40 in (out / "RIGHTS.md").read_text()
+    rights = (out / "RIGHTS.md").read_text()
+    assert f"commit `{'a' * 40}` of the private source repository (2026-10-24T10:00:00+02:00)" in rights
     readme = (out / "README.md").read_text()
-    assert f"[`{'a' * 40}`](https://github.com/computor-org/examples/" in readme and "“Use du”" in readme
+    assert f"commit `{'a' * 40}` of the private source repository\n(2026-10-24T10:00:00+02:00)" in readme
+    for text in (readme, rights):
+        assert_names_no_private_source(text)
     assert "for all 1 Python examples" in readme
     assert "no solution or test artifacts: **1/1**" in (out / "LANGUAGE_AUDIT.md").read_text()
+
+
+PRIVATE_SOURCE = ("computor-org/examples", "examples.git", "gitlab")
+
+
+def assert_names_no_private_source(text):
+    """Public files identify the snapshot by commit, not by the private repository's
+    URL or a link readers cannot open (computor-org/issues#601)."""
+    for private in PRIVATE_SOURCE:
+        assert private not in text.lower(), private
+
+
+def test_committed_provenance_names_no_private_source():
+    for name in ("README.md", "RIGHTS.md"):
+        assert_names_no_private_source((ROOT / name).read_text(encoding="utf-8"))
 
 
 def test_committed_mirror_contains_no_private_files():

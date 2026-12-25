@@ -7,6 +7,11 @@ named in ``courses/*.yaml`` from a given commit of a local checkout of that
 repository, then rewrites ``RIGHTS.md``, ``LANGUAGE_AUDIT.md`` and the
 provenance paragraph of ``README.md`` so that they name the source commit.
 
+Those generated files are public and learner-facing, so they identify the
+snapshot by commit and date only: no repository URL or link that readers
+cannot open, and no commit subject, which is private text
+(computor-org/issues#601).
+
 Only these files are published (see ``public_files``):
 
 * ``content/**`` (exercise texts and media),
@@ -19,7 +24,7 @@ file whose name contains "solution" stay private.
 
 Usage::
 
-    python scripts/refresh_from_examples.py --source ~/code/codeability/examples --ref main
+    python scripts/refresh_from_examples.py --source <checkout> --ref main
     python scripts/refresh_from_examples.py --source ... --ref main --check   # exit 1 if stale
 """
 from __future__ import annotations
@@ -36,8 +41,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_URL = "git@github.com:computor-org/examples.git"
-COMMIT_URL = "https://github.com/computor-org/examples/commit/{sha}"
+SOURCE_NAME = "the private source repository"
 SOURCE_PREFIX = "python"
 MIRROR_DIR = Path("examples") / SOURCE_PREFIX
 
@@ -51,7 +55,6 @@ SOLUTION_NAME = re.compile(r"solution", re.IGNORECASE)
 class SourceCommit:
     sha: str
     date: str
-    subject: str
 
 
 def course_identifiers(root: Path = ROOT) -> list[str]:
@@ -132,10 +135,10 @@ def dump_meta(meta: dict) -> str:
 
 def source_commit(source: Path, ref: str) -> SourceCommit:
     out = subprocess.run(
-        ["git", "-C", str(source), "show", "-s", "--format=%H%n%cI%n%s", f"{ref}^{{commit}}"],
+        ["git", "-C", str(source), "show", "-s", "--format=%H%n%cI", f"{ref}^{{commit}}"],
         check=True, capture_output=True, text=True,
     ).stdout.splitlines()
-    return SourceCommit(out[0], out[1], out[2])
+    return SourceCommit(out[0], out[1])
 
 
 def export_tree(source: Path, sha: str, target: Path) -> Path:
@@ -155,7 +158,7 @@ def rights_ledger(metas: dict[str, dict], commit: SourceCommit) -> str:
     lines = [
         "# Rights and provenance ledger",
         "",
-        f"Source: `{SOURCE_URL}` commit `{commit.sha}`.",
+        f"Source: commit `{commit.sha}` of {SOURCE_NAME} ({commit.date}).",
         "",
         "| Example | License | Authors | Maintainers |",
         "| --- | --- | --- | --- |",
@@ -211,12 +214,10 @@ PROVENANCE = re.compile(r"The source snapshot is\n.*?\)\. Each example", re.S)
 
 
 def readme_with_provenance(readme: str, commit: SourceCommit, total: int) -> str:
-    url = COMMIT_URL.format(sha=commit.sha)
     block = (
         "The source snapshot is\n"
-        f"`{SOURCE_URL}` at\n"
-        f"[`{commit.sha}`]({url})\n"
-        f"({commit.date}; “{commit.subject}”). Each example"
+        f"commit `{commit.sha}` of {SOURCE_NAME}\n"
+        f"({commit.date}). Each example"
     )
     updated, replaced = PROVENANCE.subn(lambda _: block, readme)
     if replaced != 1:
